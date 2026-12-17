@@ -2,8 +2,9 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::import::{self, ImportReport};
 use crate::library::{Song, SongSettings};
 use crate::{AppState, midi_file, midi_out, player};
 
@@ -94,4 +95,16 @@ pub fn stop_playback(state: State<'_, AppState>) -> Result<(), String> {
         current.stop();
     }
     Ok(())
+}
+
+/// Importe les pièces de ~/Music/Orgue (ou de `NOTARA_IMPORT_DIR`) avec l'orgue d'église.
+#[tauri::command]
+pub fn import_orgue(app: AppHandle, state: State<'_, AppState>) -> Result<ImportReport, String> {
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    let library = state.library.lock().map_err(|e| e.to_string())?;
+    import::import_folder(
+        &library,
+        &import::default_folder(&home),
+        import::ORGAN_PROGRAM,
+    )
 }

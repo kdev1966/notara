@@ -4,6 +4,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   addSongs,
   errorText,
+  importOrgue,
+  importSummary,
   listMidiOutputs,
   listSongs,
   PlaybackEvent,
@@ -28,9 +30,11 @@ function App() {
   const [playing, setPlaying] = useState(false);
   const [held, setHeld] = useState<HeldKeys>(new Map());
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   const run = useCallback(async (action: () => Promise<void>) => {
     setError(null);
+    setInfo(null);
     try {
       await action();
     } catch (e) {
@@ -80,6 +84,16 @@ function App() {
       setSongs(await addSongs(Array.isArray(picked) ? picked : [picked]));
     });
 
+  const importFolder = () =>
+    run(async () => {
+      const report = await importOrgue();
+      setSongs(await listSongs());
+      setInfo(importSummary(report));
+      if (report.failed.length > 0) {
+        setError(report.failed.map(([name, why]) => `${name} : ${why}`).join("\n"));
+      }
+    });
+
   const changeSettings = (id: number, settings: SongSettings) =>
     run(async () => {
       const updated = await updateSongSettings(id, settings);
@@ -117,6 +131,9 @@ function App() {
       <header className="top">
         <h1>Notara</h1>
         <div className="actions">
+          <button type="button" onClick={importFolder} disabled={playing}>
+            Importer ~/Music/Orgue
+          </button>
           <button type="button" onClick={addFiles} disabled={playing}>
             Ajouter des morceaux…
           </button>
@@ -136,6 +153,11 @@ function App() {
 
       <Keyboard held={held} />
 
+      {info && (
+        <p className="info" role="status">
+          {info}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

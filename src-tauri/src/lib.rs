@@ -1,4 +1,5 @@
 mod commands;
+pub mod import;
 pub mod library;
 pub mod midi_file;
 mod midi_out;
@@ -35,6 +36,7 @@ pub fn run() {
             commands::list_midi_outputs,
             commands::play_song,
             commands::stop_playback,
+            commands::import_orgue,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

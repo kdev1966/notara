@@ -98,16 +98,7 @@ impl Library {
     /// le morceau existant.
     pub fn add(&self, source: &Path, program: u8) -> Result<Song, String> {
         let source_key = source.to_string_lossy().to_string();
-        if let Some(id) = self
-            .connection
-            .query_row(
-                "SELECT id FROM songs WHERE source_path = ?1",
-                params![source_key],
-                |row| row.get::<_, i64>(0),
-            )
-            .optional()
-            .map_err(|error| error.to_string())?
-        {
+        if let Some(id) = self.find_by_source(source)? {
             return self.get(id);
         }
 
@@ -158,6 +149,18 @@ impl Library {
             return Err(error);
         }
         self.get(id)
+    }
+
+    /// Le morceau déjà ajouté depuis ce chemin, s'il y en a un.
+    pub fn find_by_source(&self, source: &Path) -> Result<Option<i64>, String> {
+        self.connection
+            .query_row(
+                "SELECT id FROM songs WHERE source_path = ?1",
+                params![source.to_string_lossy()],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(|error| error.to_string())
     }
 
     pub fn list(&self) -> Result<Vec<Song>, String> {

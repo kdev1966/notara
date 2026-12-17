@@ -42,3 +42,23 @@ export type PlaybackEvent =
 export const listMidiOutputs = () => invoke<string[]>("list_midi_outputs");
 export const playSong = (id: number, output: string) => invoke<void>("play_song", { id, output });
 export const stopPlayback = () => invoke<void>("stop_playback");
+
+export interface ImportReport {
+  folder: string;
+  added: number;
+  alreadyThere: number;
+  /** Fichiers refusés : [nom, raison]. */
+  failed: [string, string][];
+}
+
+export const importOrgue = () => invoke<ImportReport>("import_orgue");
+
+/** Le compte rendu d'un import, en une phrase. */
+export function importSummary(report: ImportReport): string {
+  const parts = [
+    `${report.added} pièce${report.added > 1 ? "s" : ""} importée${report.added > 1 ? "s" : ""} avec l'orgue d'église`,
+  ];
+  if (report.alreadyThere > 0) parts.push(`${report.alreadyThere} déjà dans la bibliothèque`);
+  if (report.failed.length > 0) parts.push(`${report.failed.length} illisible${report.failed.length > 1 ? "s" : ""}`);
+  return `${parts.join(", ")} (${report.folder}).`;
+}

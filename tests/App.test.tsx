@@ -211,3 +211,35 @@ describe("Clavier dessiné", () => {
     expect(key(container, 67)).toHaveAttribute("data-on", "false");
   });
 });
+
+describe("Import de ~/Music/Orgue", () => {
+  it("importe les pièces avec l'orgue d'église et les montre", async () => {
+    setup([]);
+    await screen.findByText(/La bibliothèque est vide/);
+    tauri.handlers.import_orgue = () => {
+      tauri.handlers.list_songs = () => [rast];
+      return { folder: "/Users/x/Music/Orgue", added: 17, alreadyThere: 0, failed: [] };
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Importer ~/Music/Orgue" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "17 pièces importées avec l'orgue d'église (/Users/x/Music/Orgue).",
+    );
+    expect(await screen.findByLabelText("Instrument de Maqâm Rast (gamme)")).toHaveValue("19");
+  });
+
+  it("dit ce qui était déjà là et ce qui n'a pas pu être lu", async () => {
+    setup([rast]);
+    await screen.findByText("Maqâm Rast (gamme)");
+    tauri.handlers.import_orgue = () => ({
+      folder: "/o",
+      added: 1,
+      alreadyThere: 16,
+      failed: [["abime.mid", "fichier MIDI illisible"]],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Importer ~/Music/Orgue" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "1 pièce importée avec l'orgue d'église, 16 déjà dans la bibliothèque, 1 illisible (/o).",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("abime.mid : fichier MIDI illisible");
+  });
+});
