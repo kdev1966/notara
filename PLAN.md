@@ -5,5 +5,5 @@
 - [x] Lecture d'un morceau vers le piano par MIDI, avec choix du son par program change
 - [x] Clavier dessiné qui s'allume pendant la lecture
 - [x] Import des pièces existantes de ~/Music/Orgue avec leur instrument
-- [ ] Les tests des fonctions du MVP passent
+- [x] Les tests des fonctions du MVP passent
 - [ ] Le MVP se lance en une commande, écrite dans le README
