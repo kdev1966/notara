@@ -167,3 +167,47 @@ describe("Lecture", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Lecture interrompue : piano débranché");
   });
 });
+
+describe("Clavier dessiné", () => {
+  const key = (container: HTMLElement, midi: number) =>
+    container.querySelector(`[data-note="${midi}"]`)!;
+
+  async function playing() {
+    const view = setup([rast]);
+    tauri.handlers.play_song = () => undefined;
+    fireEvent.click(await screen.findByText("Maqâm Rast (gamme)"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "▶ Jouer" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "▶ Jouer" }));
+    await screen.findByRole("button", { name: "■ Arrêter" });
+    return view.container;
+  }
+
+  it("montre les 88 touches", async () => {
+    const { container } = setup([]);
+    await screen.findByText(/La bibliothèque est vide/);
+    expect(screen.getByRole("img", { name: "Clavier" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-note]")).toHaveLength(88);
+  });
+
+  it("allume les touches jouées et les éteint quand elles sont relâchées", async () => {
+    const container = await playing();
+    act(() => {
+      tauri.emit({ kind: "note", key: 60, on: true });
+      tauri.emit({ kind: "note", key: 63, on: true });
+    });
+    expect(key(container, 60)).toHaveAttribute("data-on", "true");
+    expect(key(container, 63)).toHaveAttribute("data-on", "true");
+    expect(key(container, 62)).toHaveAttribute("data-on", "false");
+    act(() => tauri.emit({ kind: "note", key: 60, on: false }));
+    expect(key(container, 60)).toHaveAttribute("data-on", "false");
+    expect(key(container, 63)).toHaveAttribute("data-on", "true");
+  });
+
+  it("éteint tout à la fin du morceau", async () => {
+    const container = await playing();
+    act(() => tauri.emit({ kind: "note", key: 67, on: true }));
+    expect(key(container, 67)).toHaveAttribute("data-on", "true");
+    act(() => tauri.emit({ kind: "ended", stopped: false, error: null }));
+    expect(key(container, 67)).toHaveAttribute("data-on", "false");
+  });
+});

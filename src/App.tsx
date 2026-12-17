@@ -14,7 +14,9 @@ import {
   stopPlayback,
   updateSongSettings,
 } from "./api";
+import { Keyboard } from "./components/Keyboard";
 import { PlayerBar } from "./components/PlayerBar";
+import { HeldKeys, pressKey } from "./keyboard";
 import { SongList } from "./components/SongList";
 import "./App.css";
 
@@ -24,6 +26,7 @@ function App() {
   const [outputs, setOutputs] = useState<string[]>([]);
   const [output, setOutput] = useState("");
   const [playing, setPlaying] = useState(false);
+  const [held, setHeld] = useState<HeldKeys>(new Map());
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(async (action: () => Promise<void>) => {
@@ -52,8 +55,11 @@ function App() {
 
   useEffect(() => {
     const unlisten = listen<PlaybackEvent>("playback", ({ payload }) => {
-      if (payload.kind === "ended") {
+      if (payload.kind === "note") {
+        setHeld((current) => pressKey(current, payload.key, payload.on));
+      } else {
         setPlaying(false);
+        setHeld(new Map());
         if (payload.error) setError(`Lecture interrompue : ${payload.error}`);
       }
     });
@@ -94,6 +100,7 @@ function App() {
   const play = () =>
     run(async () => {
       if (!selected || !output) return;
+      setHeld(new Map());
       await playSong(selected.id, output);
       setPlaying(true);
     });
@@ -102,6 +109,7 @@ function App() {
     run(async () => {
       await stopPlayback();
       setPlaying(false);
+      setHeld(new Map());
     });
 
   return (
@@ -125,6 +133,8 @@ function App() {
         onPlay={play}
         onStop={stop}
       />
+
+      <Keyboard held={held} />
 
       {error && (
         <p className="error" role="alert">

@@ -41,3 +41,11 @@ select { font: inherit; padding: 3px 4px; border-radius: 5px; border: 1px solid 
 .player .now { flex: 1; min-width: 180px; display: flex; flex-direction: column; }
 .player .now span { color: #6e6e73; font-size: 12px; }
 .player .hint { color: #8a8a8e; }
+.keyboard {
+  width: 100%; height: clamp(90px, 14vw, 160px); display: block;
+  background: #2b2b2e; border-radius: 6px; padding: 4px; box-sizing: border-box;
+}
+.key.white { fill: #fff; stroke: #9a9a9e; stroke-width: 0.3; }
+.key.black { fill: #1d1d1f; }
+.key.white.on { fill: #f0a35e; }
+.key.black.on { fill: #c2611a; }
