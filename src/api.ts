@@ -4,7 +4,7 @@ export interface Song {
   id: number;
   title: string;
   fileName: string;
-  /** Instrument : program change General MIDI (0 à 127). */
+  /** Instrument : program change (0 à 18, les sons du piano). */
   program: number;
   /** Vitesse en pour cent du tempo d'origine. */
   speedPercent: number;
@@ -56,7 +56,7 @@ export const importOrgue = () => invoke<ImportReport>("import_orgue");
 /** Le compte rendu d'un import, en une phrase. */
 export function importSummary(report: ImportReport): string {
   const parts = [
-    `${report.added} pièce${report.added > 1 ? "s" : ""} importée${report.added > 1 ? "s" : ""} avec l'orgue d'église`,
+    `${report.added} pièce${report.added > 1 ? "s" : ""} importée${report.added > 1 ? "s" : ""} avec l'orgue du piano`,
   ];
   if (report.alreadyThere > 0) parts.push(`${report.alreadyThere} déjà dans la bibliothèque`);
   if (report.failed.length > 0) parts.push(`${report.failed.length} illisible${report.failed.length > 1 ? "s" : ""}`);

@@ -6,7 +6,7 @@ import {
   TRANSPOSE_MAX,
   TRANSPOSE_MIN,
 } from "../api";
-import { GM_INSTRUMENTS } from "../instruments";
+import { PIANO_SOUNDS } from "../instruments";
 
 interface Props {
   songs: Song[];
@@ -80,7 +80,7 @@ export function SongList({ songs, selectedId, onSelect, onSettings, onRemove }: 
                   value={song.program}
                   onChange={(e) => change({ program: Number(e.target.value) })}
                 >
-                  {GM_INSTRUMENTS.map((name, program) => (
+                  {PIANO_SOUNDS.map((name, program) => (
                     <option key={program} value={program}>
                       {program + 1}. {name}
                     </option>

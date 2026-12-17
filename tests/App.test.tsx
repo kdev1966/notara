@@ -13,7 +13,7 @@ const rast: Song = {
   id: 1,
   title: "Maqâm Rast (gamme)",
   fileName: "1.mid",
-  program: 19,
+  program: 16,
   speedPercent: 100,
   transpose: 0,
   durationMs: 4000,
@@ -41,7 +41,7 @@ describe("Bibliothèque", () => {
   it("affiche les morceaux avec leurs réglages propres", async () => {
     setup([rast, jacques]);
     expect(await screen.findByText("Maqâm Rast (gamme)")).toBeInTheDocument();
-    expect(screen.getByLabelText("Instrument de Maqâm Rast (gamme)")).toHaveValue("19");
+    expect(screen.getByLabelText("Instrument de Maqâm Rast (gamme)")).toHaveValue("16");
     expect(screen.getByLabelText("Vitesse de Frère Jacques")).toHaveValue("75");
     expect(screen.getByLabelText("Hauteur de Frère Jacques")).toHaveValue("-2");
     expect(screen.getByText("1:05")).toBeInTheDocument();
@@ -51,14 +51,22 @@ describe("Bibliothèque", () => {
     setup([rast]);
     tauri.handlers.update_song_settings = ({ settings }) => ({ ...rast, ...(settings as object) });
     const select = await screen.findByLabelText("Instrument de Maqâm Rast (gamme)");
-    fireEvent.change(select, { target: { value: "40" } });
+    fireEvent.change(select, { target: { value: "4" } });
     await waitFor(() =>
       expect(tauri.invoke).toHaveBeenCalledWith("update_song_settings", {
         id: 1,
-        settings: { program: 40, speedPercent: 100, transpose: 0 },
+        settings: { program: 4, speedPercent: 100, transpose: 0 },
       }),
     );
-    await waitFor(() => expect(select).toHaveValue("40"));
+    await waitFor(() => expect(select).toHaveValue("4"));
+  });
+
+  it("ne propose que les 19 sons du piano", async () => {
+    setup([rast]);
+    const select = await screen.findByLabelText("Instrument de Maqâm Rast (gamme)");
+    expect(select.querySelectorAll("option")).toHaveLength(19);
+    expect(screen.queryByText(/Church Organ/)).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "17. Drawbar Organ" })).toBeInTheDocument();
   });
 
   it("enregistre la vitesse et la hauteur", async () => {
@@ -76,7 +84,7 @@ describe("Bibliothèque", () => {
     await waitFor(() =>
       expect(tauri.invoke).toHaveBeenLastCalledWith("update_song_settings", {
         id: 1,
-        settings: { program: 19, speedPercent: 50, transpose: 3 },
+        settings: { program: 16, speedPercent: 50, transpose: 3 },
       }),
     );
   });
@@ -123,7 +131,7 @@ describe("Lecture", () => {
       target: { value: "ORLA Stage-Starter" },
     });
     fireEvent.click(screen.getByText("Maqâm Rast (gamme)"));
-    expect(screen.getByText(/Church Organ · 100 %/)).toBeInTheDocument();
+    expect(screen.getByText(/Drawbar Organ · 100 %/)).toBeInTheDocument();
     fireEvent.click(play);
     await waitFor(() =>
       expect(tauri.invoke).toHaveBeenCalledWith("play_song", {
@@ -213,7 +221,7 @@ describe("Clavier dessiné", () => {
 });
 
 describe("Import de ~/Music/Orgue", () => {
-  it("importe les pièces avec l'orgue d'église et les montre", async () => {
+  it("importe les pièces avec l'orgue du piano et les montre", async () => {
     setup([]);
     await screen.findByText(/La bibliothèque est vide/);
     tauri.handlers.import_orgue = () => {
@@ -222,9 +230,9 @@ describe("Import de ~/Music/Orgue", () => {
     };
     fireEvent.click(screen.getByRole("button", { name: "Importer ~/Music/Orgue" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "17 pièces importées avec l'orgue d'église (/Users/x/Music/Orgue).",
+      "17 pièces importées avec l'orgue du piano (/Users/x/Music/Orgue).",
     );
-    expect(await screen.findByLabelText("Instrument de Maqâm Rast (gamme)")).toHaveValue("19");
+    expect(await screen.findByLabelText("Instrument de Maqâm Rast (gamme)")).toHaveValue("16");
   });
 
   it("dit ce qui était déjà là et ce qui n'a pas pu être lu", async () => {
@@ -238,7 +246,7 @@ describe("Import de ~/Music/Orgue", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Importer ~/Music/Orgue" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "1 pièce importée avec l'orgue d'église, 16 déjà dans la bibliothèque, 1 illisible (/o).",
+      "1 pièce importée avec l'orgue du piano, 16 déjà dans la bibliothèque, 1 illisible (/o).",
     );
     expect(screen.getByRole("alert")).toHaveTextContent("abime.mid : fichier MIDI illisible");
   });

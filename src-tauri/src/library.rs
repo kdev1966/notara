@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::midi_file;
 
+/// Le dernier son du piano de référence (ORLA Stage-Starter) : il joue les program change
+/// 0 à 18, dans l'ordre General MIDI, et reste muet au-delà (vérifié à l'écoute le 2026-12-17).
+pub const PROGRAM_MAX: u8 = 18;
 pub const SPEED_MIN: u16 = 25;
 pub const SPEED_MAX: u16 = 200;
 pub const TRANSPOSE_MIN: i8 = -24;
@@ -22,7 +25,7 @@ pub struct Song {
     pub id: i64,
     pub title: String,
     pub file_name: String,
-    /// Instrument : numéro de program change General MIDI (0 à 127).
+    /// Instrument : numéro de program change (0 à [`PROGRAM_MAX`], ordre General MIDI).
     pub program: u8,
     /// Vitesse en pour cent du tempo du fichier (100 = tempo d'origine).
     pub speed_percent: u16,
@@ -41,8 +44,12 @@ pub struct SongSettings {
 
 impl SongSettings {
     pub fn validate(&self) -> Result<(), String> {
-        if self.program > 127 {
-            return Err("l'instrument doit être entre 0 et 127".into());
+        if self.program > PROGRAM_MAX {
+            return Err(format!(
+                "le piano n'a que les sons 1 à {} : le son {} serait muet",
+                PROGRAM_MAX + 1,
+                self.program + 1
+            ));
         }
         if !(SPEED_MIN..=SPEED_MAX).contains(&self.speed_percent) {
             return Err(format!(
@@ -87,6 +94,7 @@ impl Library {
                 CREATE UNIQUE INDEX IF NOT EXISTS songs_source ON songs(source_path);",
             )
             .map_err(|error| error.to_string())?;
+        migrate(&connection)?;
         Ok(Self {
             connection,
             songs_dir,
@@ -230,6 +238,28 @@ impl Library {
     }
 }
 
+/// Met la base à jour d'une version à l'autre (PRAGMA user_version).
+///
+/// Version 1 : les pièces importées avec l'orgue d'église GM (19), muet sur le Stage-Starter,
+/// prennent l'orgue du piano ; plus généralement, aucun son au-delà de [`PROGRAM_MAX`] ne reste.
+fn migrate(connection: &Connection) -> Result<(), String> {
+    let version: i64 = connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .map_err(|error| error.to_string())?;
+    if version < 1 {
+        connection
+            .execute(
+                "UPDATE songs SET program = ?1 WHERE program > ?2",
+                params![crate::import::ORGAN_PROGRAM, PROGRAM_MAX],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute_batch("PRAGMA user_version = 1")
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
 fn row_to_song(row: &rusqlite::Row<'_>) -> rusqlite::Result<Song> {
     Ok(Song {
         id: row.get(0)?,
@@ -258,9 +288,9 @@ mod tests {
     #[test]
     fn add_copies_the_file_and_records_the_song() {
         let (dir, library, source) = library_with_file("Maqâm Rast (gamme).mid");
-        let song = library.add(&source, 19).unwrap();
+        let song = library.add(&source, 16).unwrap();
         assert_eq!(song.title, "Maqâm Rast (gamme)");
-        assert_eq!(song.program, 19);
+        assert_eq!(song.program, 16);
         assert_eq!(song.speed_percent, 100);
         assert_eq!(song.transpose, 0);
         assert_eq!(song.duration_ms, 1000);
@@ -297,14 +327,14 @@ mod tests {
         let b = library.add(&other, 0).unwrap();
 
         let settings = SongSettings {
-            program: 19,
+            program: 12,
             speed_percent: 75,
             transpose: -3,
         };
         let updated = library.update_settings(a.id, settings).unwrap();
         assert_eq!(
             (updated.program, updated.speed_percent, updated.transpose),
-            (19, 75, -3)
+            (12, 75, -3)
         );
         assert_eq!(library.get(b.id).unwrap(), b);
     }
@@ -314,7 +344,7 @@ mod tests {
         let (dir, library, source) = library_with_file("a.mid");
         let song = library.add(&source, 0).unwrap();
         let settings = SongSettings {
-            program: 40,
+            program: 10,
             speed_percent: 150,
             transpose: 2,
         };
@@ -324,7 +354,7 @@ mod tests {
         let song = reopened.get(song.id).unwrap();
         assert_eq!(
             (song.program, song.speed_percent, song.transpose),
-            (40, 150, 2)
+            (10, 150, 2)
         );
     }
 
@@ -334,7 +364,7 @@ mod tests {
         let song = library.add(&source, 0).unwrap();
         for bad in [
             SongSettings {
-                program: 128,
+                program: PROGRAM_MAX + 1,
                 speed_percent: 100,
                 transpose: 0,
             },
@@ -357,6 +387,35 @@ mod tests {
             assert!(library.update_settings(song.id, bad).is_err());
         }
         assert_eq!(library.get(song.id).unwrap(), song);
+    }
+
+    #[test]
+    fn opening_an_old_library_gives_the_organ_to_silent_songs() {
+        let (dir, library, source) = library_with_file("a.mid");
+        let song = library.add(&source, 0).unwrap();
+        // Une base d'avant la version 1 : pièce importée avec l'orgue d'église GM (19).
+        library
+            .connection
+            .execute_batch(&format!(
+                "UPDATE songs SET program = 19 WHERE id = {}; PRAGMA user_version = 0;",
+                song.id
+            ))
+            .unwrap();
+        drop(library);
+        let reopened = Library::open(&dir.path().join("data")).unwrap();
+        assert_eq!(
+            reopened.get(song.id).unwrap().program,
+            crate::import::ORGAN_PROGRAM
+        );
+    }
+
+    #[test]
+    fn the_update_runs_once_and_keeps_the_sounds_chosen_afterwards() {
+        let (dir, library, source) = library_with_file("a.mid");
+        let song = library.add(&source, 3).unwrap();
+        drop(library);
+        let reopened = Library::open(&dir.path().join("data")).unwrap();
+        assert_eq!(reopened.get(song.id).unwrap().program, 3);
     }
 
     #[test]

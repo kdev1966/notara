@@ -1,7 +1,7 @@
 //! Import d'un dossier de pièces existantes (par défaut ~/Music/Orgue) dans la bibliothèque.
 //!
-//! Choix du développeur : toutes les pièces importées prennent l'orgue d'église ; l'instrument
-//! se change ensuite morceau par morceau dans la bibliothèque.
+//! Choix du développeur : toutes les pièces importées prennent l'orgue du piano (l'orgue à
+//! tirettes, choisi à l'écoute) ; l'instrument se change ensuite morceau par morceau.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,8 +10,9 @@ use serde::Serialize;
 
 use crate::library::Library;
 
-/// Program change General MIDI de l'orgue d'église (« Church Organ », n° 20 dans la liste GM).
-pub const ORGAN_PROGRAM: u8 = 19;
+/// Program change de l'orgue à tirettes (« Drawbar Organ », son 17 du Stage-Starter). L'orgue
+/// d'église GM (19) n'existe pas sur ce piano.
+pub const ORGAN_PROGRAM: u8 = 16;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
