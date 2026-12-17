@@ -1,0 +1,36 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export interface Song {
+  id: number;
+  title: string;
+  fileName: string;
+  /** Instrument : program change General MIDI (0 à 127). */
+  program: number;
+  /** Vitesse en pour cent du tempo d'origine. */
+  speedPercent: number;
+  /** Hauteur : transposition en demi-tons. */
+  transpose: number;
+  durationMs: number;
+}
+
+export interface SongSettings {
+  program: number;
+  speedPercent: number;
+  transpose: number;
+}
+
+export const SPEED_MIN = 25;
+export const SPEED_MAX = 200;
+export const TRANSPOSE_MIN = -24;
+export const TRANSPOSE_MAX = 24;
+
+export const listSongs = () => invoke<Song[]>("list_songs");
+export const addSongs = (paths: string[]) => invoke<Song[]>("add_songs", { paths });
+export const updateSongSettings = (id: number, settings: SongSettings) =>
+  invoke<Song>("update_song_settings", { id, settings });
+export const removeSong = (id: number) => invoke<void>("remove_song", { id });
+
+/** Les erreurs de Tauri arrivent comme des chaînes. */
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
