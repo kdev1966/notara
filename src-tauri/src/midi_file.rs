@@ -3,7 +3,7 @@
 //! Toutes les pistes sont fusionnées et la carte des tempos est appliquée, si bien que le
 //! lecteur n'a plus qu'à envoyer chaque message à son heure.
 
-use midly::{live::LiveEvent, MetaMessage, Smf, Timing, TrackEventKind};
+use midly::{MetaMessage, Smf, Timing, TrackEventKind, live::LiveEvent};
 
 /// Tempo MIDI par défaut : 120 noires par minute.
 const DEFAULT_TEMPO_US_PER_QUARTER: u64 = 500_000;

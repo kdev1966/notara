@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::midi_file;
@@ -319,7 +319,10 @@ mod tests {
         drop(library);
         let reopened = Library::open(&dir.path().join("data")).unwrap();
         let song = reopened.get(song.id).unwrap();
-        assert_eq!((song.program, song.speed_percent, song.transpose), (40, 150, 2));
+        assert_eq!(
+            (song.program, song.speed_percent, song.transpose),
+            (40, 150, 2)
+        );
     }
 
     #[test]
@@ -327,10 +330,26 @@ mod tests {
         let (_dir, library, source) = library_with_file("a.mid");
         let song = library.add(&source, 0).unwrap();
         for bad in [
-            SongSettings { program: 128, speed_percent: 100, transpose: 0 },
-            SongSettings { program: 0, speed_percent: 10, transpose: 0 },
-            SongSettings { program: 0, speed_percent: 500, transpose: 0 },
-            SongSettings { program: 0, speed_percent: 100, transpose: 30 },
+            SongSettings {
+                program: 128,
+                speed_percent: 100,
+                transpose: 0,
+            },
+            SongSettings {
+                program: 0,
+                speed_percent: 10,
+                transpose: 0,
+            },
+            SongSettings {
+                program: 0,
+                speed_percent: 500,
+                transpose: 0,
+            },
+            SongSettings {
+                program: 0,
+                speed_percent: 100,
+                transpose: 30,
+            },
         ] {
             assert!(library.update_settings(song.id, bad).is_err());
         }

@@ -32,3 +32,12 @@ select { font: inherit; padding: 3px 4px; border-radius: 5px; border: 1px solid 
 .songs tbody tr:hover { background: #fafafa; }
 .songs tbody tr.selected { background: var(--accent-soft); }
 .songs td.title { font-weight: 500; }
+.player {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
+}
+.player .output { display: flex; align-items: center; gap: 6px; color: #6e6e73; }
+.player .output select { max-width: 220px; }
+.player .now { flex: 1; min-width: 180px; display: flex; flex-direction: column; }
+.player .now span { color: #6e6e73; font-size: 12px; }
+.player .hint { color: #8a8a8e; }

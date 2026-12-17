@@ -1,20 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   addSongs,
   errorText,
+  listMidiOutputs,
   listSongs,
+  PlaybackEvent,
+  playSong,
   removeSong,
   Song,
   SongSettings,
+  stopPlayback,
   updateSongSettings,
 } from "./api";
+import { PlayerBar } from "./components/PlayerBar";
 import { SongList } from "./components/SongList";
 import "./App.css";
 
 function App() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [outputs, setOutputs] = useState<string[]>([]);
+  const [output, setOutput] = useState("");
+  const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(async (action: () => Promise<void>) => {
@@ -26,9 +35,34 @@ function App() {
     }
   }, []);
 
+  const refreshOutputs = useCallback(
+    () =>
+      run(async () => {
+        const names = await listMidiOutputs();
+        setOutputs(names);
+        setOutput((current) => (names.includes(current) ? current : (names[0] ?? "")));
+      }),
+    [run],
+  );
+
   useEffect(() => {
     run(async () => setSongs(await listSongs()));
-  }, [run]);
+    refreshOutputs();
+  }, [run, refreshOutputs]);
+
+  useEffect(() => {
+    const unlisten = listen<PlaybackEvent>("playback", ({ payload }) => {
+      if (payload.kind === "ended") {
+        setPlaying(false);
+        if (payload.error) setError(`Lecture interrompue : ${payload.error}`);
+      }
+    });
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+
+  const selected = songs.find((song) => song.id === selectedId) ?? null;
 
   const addFiles = () =>
     run(async () => {
@@ -48,9 +82,26 @@ function App() {
 
   const remove = (id: number) =>
     run(async () => {
+      if (playing && id === selectedId) {
+        await stopPlayback();
+        setPlaying(false);
+      }
       await removeSong(id);
       setSongs((all) => all.filter((song) => song.id !== id));
       setSelectedId((current) => (current === id ? null : current));
+    });
+
+  const play = () =>
+    run(async () => {
+      if (!selected || !output) return;
+      await playSong(selected.id, output);
+      setPlaying(true);
+    });
+
+  const stop = () =>
+    run(async () => {
+      await stopPlayback();
+      setPlaying(false);
     });
 
   return (
@@ -58,11 +109,22 @@ function App() {
       <header className="top">
         <h1>Notara</h1>
         <div className="actions">
-          <button type="button" onClick={addFiles}>
+          <button type="button" onClick={addFiles} disabled={playing}>
             Ajouter des morceaux…
           </button>
         </div>
       </header>
+
+      <PlayerBar
+        outputs={outputs}
+        output={output}
+        onOutput={setOutput}
+        onRefreshOutputs={refreshOutputs}
+        song={selected}
+        playing={playing}
+        onPlay={play}
+        onStop={stop}
+      />
 
       {error && (
         <p className="error" role="alert">

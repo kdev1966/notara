@@ -34,3 +34,11 @@ export const removeSong = (id: number) => invoke<void>("remove_song", { id });
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+export type PlaybackEvent =
+  | { kind: "note"; key: number; on: boolean }
+  | { kind: "ended"; stopped: boolean; error: string | null };
+
+export const listMidiOutputs = () => invoke<string[]>("list_midi_outputs");
+export const playSong = (id: number, output: string) => invoke<void>("play_song", { id, output });
+export const stopPlayback = () => invoke<void>("stop_playback");

@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "../src/api";
+import * as tauri from "./tauri";
 
-const invoke = vi.fn();
-vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
-const open = vi.fn();
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: (...args: unknown[]) => open(...args) }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: tauri.listen }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: tauri.open }));
 
 import App from "../src/App";
 
@@ -18,32 +18,42 @@ const rast: Song = {
   transpose: 0,
   durationMs: 4000,
 };
+const jacques: Song = {
+  ...rast,
+  id: 2,
+  title: "Frère Jacques",
+  program: 0,
+  speedPercent: 75,
+  transpose: -2,
+  durationMs: 65000,
+};
+
+function setup(songs: Song[], outputs: string[] = ["ORLA Stage-Starter"]) {
+  tauri.handlers.list_songs = () => songs;
+  tauri.handlers.list_midi_outputs = () => outputs;
+  return render(<App />);
+}
+
+beforeEach(() => tauri.reset());
+afterEach(cleanup);
 
 describe("Bibliothèque", () => {
-  beforeEach(() => {
-    invoke.mockReset();
-    open.mockReset();
-  });
-  afterEach(cleanup);
-
   it("affiche les morceaux avec leurs réglages propres", async () => {
-    invoke.mockResolvedValueOnce([rast, { ...rast, id: 2, title: "Frère Jacques", program: 0, speedPercent: 75, transpose: -2, durationMs: 65000 }]);
-    render(<App />);
+    setup([rast, jacques]);
     expect(await screen.findByText("Maqâm Rast (gamme)")).toBeInTheDocument();
     expect(screen.getByLabelText("Instrument de Maqâm Rast (gamme)")).toHaveValue("19");
     expect(screen.getByLabelText("Vitesse de Frère Jacques")).toHaveValue("75");
     expect(screen.getByLabelText("Hauteur de Frère Jacques")).toHaveValue("-2");
-    expect(screen.getByText("0:04", { selector: "td" })).toBeInTheDocument();
+    expect(screen.getByText("1:05")).toBeInTheDocument();
   });
 
   it("enregistre un changement d'instrument pour ce seul morceau", async () => {
-    invoke.mockResolvedValueOnce([rast]);
-    render(<App />);
+    setup([rast]);
+    tauri.handlers.update_song_settings = ({ settings }) => ({ ...rast, ...(settings as object) });
     const select = await screen.findByLabelText("Instrument de Maqâm Rast (gamme)");
-    invoke.mockResolvedValueOnce({ ...rast, program: 40 });
     fireEvent.change(select, { target: { value: "40" } });
     await waitFor(() =>
-      expect(invoke).toHaveBeenCalledWith("update_song_settings", {
+      expect(tauri.invoke).toHaveBeenCalledWith("update_song_settings", {
         id: 1,
         settings: { program: 40, speedPercent: 100, transpose: 0 },
       }),
@@ -51,34 +61,109 @@ describe("Bibliothèque", () => {
     await waitFor(() => expect(select).toHaveValue("40"));
   });
 
+  it("enregistre la vitesse et la hauteur", async () => {
+    setup([rast]);
+    tauri.handlers.update_song_settings = ({ settings }) => ({ ...rast, ...(settings as object) });
+    fireEvent.change(await screen.findByLabelText("Vitesse de Maqâm Rast (gamme)"), {
+      target: { value: "50" },
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("Vitesse de Maqâm Rast (gamme)")).toHaveValue("50"),
+    );
+    fireEvent.change(screen.getByLabelText("Hauteur de Maqâm Rast (gamme)"), {
+      target: { value: "3" },
+    });
+    await waitFor(() =>
+      expect(tauri.invoke).toHaveBeenLastCalledWith("update_song_settings", {
+        id: 1,
+        settings: { program: 19, speedPercent: 50, transpose: 3 },
+      }),
+    );
+  });
+
   it("ajoute les fichiers choisis dans le sélecteur", async () => {
-    invoke.mockResolvedValueOnce([]);
-    render(<App />);
+    setup([]);
     expect(await screen.findByText(/La bibliothèque est vide/)).toBeInTheDocument();
-    open.mockResolvedValueOnce(["/tmp/a.mid"]);
-    invoke.mockResolvedValueOnce([rast]);
+    tauri.open.mockResolvedValueOnce(["/tmp/a.mid"]);
+    tauri.handlers.add_songs = () => [rast];
     fireEvent.click(screen.getByRole("button", { name: "Ajouter des morceaux…" }));
     expect(await screen.findByText("Maqâm Rast (gamme)")).toBeInTheDocument();
-    expect(invoke).toHaveBeenCalledWith("add_songs", { paths: ["/tmp/a.mid"] });
+    expect(tauri.invoke).toHaveBeenCalledWith("add_songs", { paths: ["/tmp/a.mid"] });
   });
 
   it("montre l'erreur renvoyée par le cœur", async () => {
-    invoke.mockResolvedValueOnce([]);
-    render(<App />);
+    setup([]);
     await screen.findByText(/La bibliothèque est vide/);
-    open.mockResolvedValueOnce(["/tmp/faux.mid"]);
-    invoke.mockRejectedValueOnce("fichier MIDI illisible : invalid header");
+    tauri.open.mockResolvedValueOnce(["/tmp/faux.mid"]);
+    tauri.handlers.add_songs = () => {
+      throw "fichier MIDI illisible : invalid header";
+    };
     fireEvent.click(screen.getByRole("button", { name: "Ajouter des morceaux…" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("fichier MIDI illisible");
   });
 
   it("retire un morceau", async () => {
-    invoke.mockResolvedValueOnce([rast]);
-    render(<App />);
+    setup([rast]);
+    tauri.handlers.remove_song = () => undefined;
     await screen.findByText("Maqâm Rast (gamme)");
-    invoke.mockResolvedValueOnce(undefined);
     fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
     expect(await screen.findByText(/La bibliothèque est vide/)).toBeInTheDocument();
-    expect(invoke).toHaveBeenCalledWith("remove_song", { id: 1 });
+    expect(tauri.invoke).toHaveBeenCalledWith("remove_song", { id: 1 });
+  });
+});
+
+describe("Lecture", () => {
+  it("joue le morceau choisi vers le piano choisi, puis revient à l'arrêt à la fin", async () => {
+    setup([rast, jacques], ["IAC Bus 1", "ORLA Stage-Starter"]);
+    tauri.handlers.play_song = () => undefined;
+    const play = await screen.findByRole("button", { name: "▶ Jouer" });
+    expect(play).toBeDisabled();
+
+    fireEvent.change(await screen.findByLabelText("Sortie MIDI"), {
+      target: { value: "ORLA Stage-Starter" },
+    });
+    fireEvent.click(screen.getByText("Maqâm Rast (gamme)"));
+    expect(screen.getByText(/Church Organ · 100 %/)).toBeInTheDocument();
+    fireEvent.click(play);
+    await waitFor(() =>
+      expect(tauri.invoke).toHaveBeenCalledWith("play_song", {
+        id: 1,
+        output: "ORLA Stage-Starter",
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "■ Arrêter" })).toBeInTheDocument();
+
+    act(() => tauri.emit({ kind: "ended", stopped: false, error: null }));
+    expect(await screen.findByRole("button", { name: "▶ Jouer" })).toBeEnabled();
+  });
+
+  it("arrête la lecture", async () => {
+    setup([rast]);
+    tauri.handlers.play_song = () => undefined;
+    tauri.handlers.stop_playback = () => undefined;
+    fireEvent.click(await screen.findByText("Maqâm Rast (gamme)"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "▶ Jouer" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "▶ Jouer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "■ Arrêter" }));
+    await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith("stop_playback"));
+    expect(await screen.findByRole("button", { name: "▶ Jouer" })).toBeInTheDocument();
+  });
+
+  it("dit quand aucun piano n'est branché", async () => {
+    setup([rast], []);
+    expect(await screen.findByText("Aucun piano branché")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Maqâm Rast (gamme)"));
+    expect(screen.getByRole("button", { name: "▶ Jouer" })).toBeDisabled();
+  });
+
+  it("signale une lecture interrompue par le piano", async () => {
+    setup([rast]);
+    tauri.handlers.play_song = () => undefined;
+    fireEvent.click(await screen.findByText("Maqâm Rast (gamme)"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "▶ Jouer" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "▶ Jouer" }));
+    await screen.findByRole("button", { name: "■ Arrêter" });
+    act(() => tauri.emit({ kind: "ended", stopped: false, error: "piano débranché" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lecture interrompue : piano débranché");
   });
 });
