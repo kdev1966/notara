@@ -58,6 +58,10 @@ pub fn prepare(score: &Score, settings: SongSettings) -> Vec<TimedMessage> {
             // L'instrument du morceau remplace celui du fichier.
             continue;
         }
+        if status == 0xB0 && matches!(message.bytes[1], 0 | 32) {
+            // Bank Select : il changerait de banque, donc le son choisi pour le morceau.
+            continue;
+        }
         let mut bytes = message.bytes.clone();
         if matches!(status, 0x80 | 0x90 | 0xA0) && channel != DRUM_CHANNEL {
             let key = i16::from(bytes[1]) + i16::from(settings.transpose);
@@ -265,6 +269,22 @@ mod tests {
         let score = score(&[(0, &[0xE0, 0x00, 0x50]), (0, &[0x90, 60, 90])]);
         let out = prepare(&score, settings(0, 100, 2));
         assert!(out.iter().any(|m| m.bytes == vec![0xE0, 0x00, 0x50]));
+    }
+
+    #[test]
+    fn prepare_drops_the_bank_select_of_the_file() {
+        let score = score(&[
+            (0, &[0xB0, 0, 1]),   // Bank Select (poids fort)
+            (0, &[0xB0, 32, 2]),  // Bank Select (poids faible)
+            (0, &[0xB0, 7, 100]), // volume : gardé
+            (0, &[0x90, 60, 90]),
+        ]);
+        let controls: Vec<_> = prepare(&score, settings(16, 100, 0))
+            .into_iter()
+            .filter(|m| m.bytes[0] & 0xF0 == 0xB0)
+            .map(|m| m.bytes)
+            .collect();
+        assert_eq!(controls, vec![vec![0xB0, 7, 100]]);
     }
 
     /// Les messages reçus et l'instant où chacun est arrivé depuis le premier.

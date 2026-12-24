@@ -91,13 +91,10 @@ pub fn play_song(
 
 #[tauri::command]
 pub fn stop_playback(state: State<'_, AppState>) -> Result<(), String> {
-    if let Some(current) = state.playback.lock().map_err(|e| e.to_string())?.take() {
-        current.stop();
-    }
-    Ok(())
+    state.stop_playback()
 }
 
-/// Importe les pièces de ~/Music/Orgue (ou de `NOTARA_IMPORT_DIR`) avec l'orgue d'église.
+/// Importe les pièces de ~/Music/Orgue (ou de `NOTARA_IMPORT_DIR`) avec l'orgue du piano.
 #[tauri::command]
 pub fn import_orgue(app: AppHandle, state: State<'_, AppState>) -> Result<ImportReport, String> {
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
