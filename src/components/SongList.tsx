@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   Song,
   SongSettings,
@@ -35,7 +36,13 @@ function formatTranspose(semitones: number): string {
   return semitones > 0 ? `+${semitones}` : `${semitones}`;
 }
 
-export function SongList({ songs, selectedId, onSelect, onSettings, onRemove }: Props) {
+export const SongList = memo(function SongList({
+  songs,
+  selectedId,
+  onSelect,
+  onSettings,
+  onRemove,
+}: Props) {
   if (songs.length === 0) {
     return (
       <p className="empty">
@@ -131,4 +138,4 @@ export function SongList({ songs, selectedId, onSelect, onSettings, onRemove }: 
       </tbody>
     </table>
   );
-}
+});

@@ -27,7 +27,7 @@ function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [outputs, setOutputs] = useState<string[]>([]);
   const [output, setOutput] = useState("");
-  const [playing, setPlaying] = useState(false);
+  const [playingId, setPlayingId] = useState<number | null>(null);
   const [held, setHeld] = useState<HeldKeys>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -62,7 +62,7 @@ function App() {
       if (payload.kind === "note") {
         setHeld((current) => pressKey(current, payload.key, payload.on));
       } else {
-        setPlaying(false);
+        setPlayingId(null);
         setHeld(new Map());
         if (payload.error) setError(`Lecture interrompue : ${payload.error}`);
       }
@@ -72,7 +72,10 @@ function App() {
     };
   }, []);
 
+  const playing = playingId !== null;
   const selected = songs.find((song) => song.id === selectedId) ?? null;
+  // Pendant la lecture, la barre montre le morceau joué, même si on en choisit un autre.
+  const current = songs.find((song) => song.id === playingId) ?? selected;
 
   const addFiles = () =>
     run(async () => {
@@ -81,7 +84,13 @@ function App() {
         filters: [{ name: "Fichiers MIDI", extensions: ["mid", "midi"] }],
       });
       if (!picked) return;
-      setSongs(await addSongs(Array.isArray(picked) ? picked : [picked]));
+      try {
+        setSongs(await addSongs(Array.isArray(picked) ? picked : [picked]));
+      } catch (e) {
+        // Un fichier refusé n'empêche pas les autres d'être ajoutés : on les montre.
+        setSongs(await listSongs());
+        throw e;
+      }
     });
 
   const importFolder = () =>
@@ -94,35 +103,49 @@ function App() {
       }
     });
 
-  const changeSettings = (id: number, settings: SongSettings) =>
-    run(async () => {
-      const updated = await updateSongSettings(id, settings);
-      setSongs((all) => all.map((song) => (song.id === id ? updated : song)));
-    });
+  // Stables pendant la lecture, pour que la liste ne soit pas redessinée à chaque note.
+  const changeSettings = useCallback(
+    (id: number, settings: SongSettings) =>
+      run(async () => {
+        const updated = await updateSongSettings(id, settings);
+        setSongs((all) => all.map((song) => (song.id === id ? updated : song)));
+      }),
+    [run],
+  );
 
-  const remove = (id: number) =>
-    run(async () => {
-      if (playing && id === selectedId) {
-        await stopPlayback();
-        setPlaying(false);
-      }
-      await removeSong(id);
-      setSongs((all) => all.filter((song) => song.id !== id));
-      setSelectedId((current) => (current === id ? null : current));
-    });
+  const remove = useCallback(
+    (id: number) =>
+      run(async () => {
+        if (id === playingId) {
+          await stopPlayback();
+          setPlayingId(null);
+          setHeld(new Map());
+        }
+        await removeSong(id);
+        setSongs((all) => all.filter((song) => song.id !== id));
+        setSelectedId((current) => (current === id ? null : current));
+      }),
+    [run, playingId],
+  );
 
   const play = () =>
     run(async () => {
       if (!selected || !output) return;
       setHeld(new Map());
-      await playSong(selected.id, output);
-      setPlaying(true);
+      // Avant l'appel : la fin d'une lecture très courte peut arriver avant sa réponse.
+      setPlayingId(selected.id);
+      try {
+        await playSong(selected.id, output);
+      } catch (e) {
+        setPlayingId(null);
+        throw e;
+      }
     });
 
   const stop = () =>
     run(async () => {
       await stopPlayback();
-      setPlaying(false);
+      setPlayingId(null);
       setHeld(new Map());
     });
 
@@ -145,7 +168,7 @@ function App() {
         output={output}
         onOutput={setOutput}
         onRefreshOutputs={refreshOutputs}
-        song={selected}
+        song={current}
         playing={playing}
         onPlay={play}
         onStop={stop}
