@@ -7,6 +7,7 @@ import {
   TRANSPOSE_MAX,
   TRANSPOSE_MIN,
 } from "../api";
+import { formatTranspose } from "../format";
 import { PIANO_SOUNDS } from "../instruments";
 
 interface Props {
@@ -29,11 +30,6 @@ const TRANSPOSES = Array.from(
 export function formatDuration(ms: number): string {
   const seconds = Math.round(ms / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-function formatTranspose(semitones: number): string {
-  if (semitones === 0) return "0";
-  return semitones > 0 ? `+${semitones}` : `${semitones}`;
 }
 
 export const SongList = memo(function SongList({
@@ -115,7 +111,7 @@ export const SongList = memo(function SongList({
                 >
                   {TRANSPOSES.map((semitones) => (
                     <option key={semitones} value={semitones}>
-                      {formatTranspose(semitones)} demi-ton{Math.abs(semitones) > 1 ? "s" : ""}
+                      {formatTranspose(semitones)}
                     </option>
                   ))}
                 </select>

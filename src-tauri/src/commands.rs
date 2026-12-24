@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::import::{self, ImportReport};
+use crate::import::{self, AddReport, ImportReport};
 use crate::library::{Song, SongSettings};
 use crate::{AppState, midi_file, midi_out, player};
 
@@ -16,18 +16,11 @@ pub fn list_songs(state: State<'_, AppState>) -> Result<Vec<Song>, String> {
     state.library.lock().map_err(|e| e.to_string())?.list()
 }
 
-/// Ajoute des fichiers .mid ; rend la liste à jour. Les fichiers refusés sont signalés ensemble.
+/// Ajoute des fichiers .mid ; rend la liste à jour et les fichiers refusés, avec leur raison.
 #[tauri::command]
-pub fn add_songs(state: State<'_, AppState>, paths: Vec<String>) -> Result<Vec<Song>, String> {
+pub fn add_songs(state: State<'_, AppState>, paths: Vec<PathBuf>) -> Result<AddReport, String> {
     let library = state.library.lock().map_err(|e| e.to_string())?;
-    let errors: Vec<String> = paths
-        .iter()
-        .filter_map(|path| library.add(&PathBuf::from(path), DEFAULT_PROGRAM).err())
-        .collect();
-    if !errors.is_empty() {
-        return Err(errors.join("\n"));
-    }
-    library.list()
+    import::add_files(&library, &paths, DEFAULT_PROGRAM)
 }
 
 #[tauri::command]

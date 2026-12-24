@@ -1,3 +1,4 @@
+import { formatTranspose } from "../format";
 import { instrumentName } from "../instruments";
 import type { Song } from "../api";
 
@@ -50,7 +51,7 @@ export function PlayerBar({
             <strong>{song.title}</strong>
             <span>
               {instrumentName(song.program)} · {song.speedPercent} % ·{" "}
-              {song.transpose > 0 ? `+${song.transpose}` : song.transpose} demi-tons
+              {formatTranspose(song.transpose)}
             </span>
           </>
         ) : (

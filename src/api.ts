@@ -25,7 +25,7 @@ export const TRANSPOSE_MIN = -24;
 export const TRANSPOSE_MAX = 24;
 
 export const listSongs = () => invoke<Song[]>("list_songs");
-export const addSongs = (paths: string[]) => invoke<Song[]>("add_songs", { paths });
+export const addSongs = (paths: string[]) => invoke<AddReport>("add_songs", { paths });
 export const updateSongSettings = (id: number, settings: SongSettings) =>
   invoke<Song>("update_song_settings", { id, settings });
 export const removeSong = (id: number) => invoke<void>("remove_song", { id });
@@ -43,12 +43,25 @@ export const listMidiOutputs = () => invoke<string[]>("list_midi_outputs");
 export const playSong = (id: number, output: string) => invoke<void>("play_song", { id, output });
 export const stopPlayback = () => invoke<void>("stop_playback");
 
+/** Un fichier refusé : [nom, raison]. */
+export type Refused = [string, string];
+
+export interface AddReport {
+  /** La bibliothèque à jour, avec les fichiers acceptés. */
+  songs: Song[];
+  failed: Refused[];
+}
+
+/** Les fichiers refusés, un par ligne. */
+export function refusedText(failed: Refused[]): string {
+  return failed.map(([name, why]) => `${name} : ${why}`).join("\n");
+}
+
 export interface ImportReport {
   folder: string;
   added: number;
   alreadyThere: number;
-  /** Fichiers refusés : [nom, raison]. */
-  failed: [string, string][];
+  failed: Refused[];
 }
 
 export const importOrgue = () => invoke<ImportReport>("import_orgue");

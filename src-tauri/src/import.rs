@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::library::Library;
+use crate::library::{Library, Song};
 
 /// Program change donné aux pièces importées : le piano (« Acoustic Grand Piano »).
 pub const IMPORT_PROGRAM: u8 = 0;
@@ -22,6 +22,36 @@ pub struct ImportReport {
     pub already_there: usize,
     /// Les fichiers refusés : nom et raison.
     pub failed: Vec<(String, String)>,
+}
+
+/// Le résultat d'un ajout à la main.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AddReport {
+    /// La bibliothèque à jour, avec les fichiers acceptés.
+    pub songs: Vec<Song>,
+    /// Les fichiers refusés : nom et raison.
+    pub failed: Vec<(String, String)>,
+}
+
+/// Ajoute des fichiers choisis à la main. Un fichier refusé n'empêche pas d'ajouter les autres.
+pub fn add_files(library: &Library, files: &[PathBuf], program: u8) -> Result<AddReport, String> {
+    let failed = files
+        .iter()
+        .filter_map(|file| {
+            let error = library.add(file, program).err()?;
+            Some((file_name(file), error))
+        })
+        .collect();
+    Ok(AddReport {
+        songs: library.list()?,
+        failed,
+    })
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_default()
 }
 
 /// Le dossier à importer : `NOTARA_IMPORT_DIR` s'il est donné, sinon ~/Music/Orgue.
@@ -60,13 +90,7 @@ pub fn import_folder(
         }
         match library.add(&file, program) {
             Ok(_) => report.added += 1,
-            Err(error) => {
-                let name = file
-                    .file_name()
-                    .map(|name| name.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                report.failed.push((name, error));
-            }
+            Err(error) => report.failed.push((file_name(&file), error)),
         }
     }
     Ok(report)
@@ -132,6 +156,18 @@ mod tests {
         assert_eq!((again.added, again.already_there), (0, 2));
         assert_eq!(library.list().unwrap().len(), 2);
         assert_eq!(library.get(song.id).unwrap().program, 0);
+    }
+
+    #[test]
+    fn a_refused_file_does_not_hide_the_added_ones() {
+        let (_dir, library, folder) = orgue();
+        let files = [folder.join("abime.mid"), folder.join("Toccata.MIDI")];
+        let report = add_files(&library, &files, 0).unwrap();
+        assert_eq!(report.songs, library.list().unwrap());
+        assert_eq!(report.songs[0].title, "Toccata");
+        assert_eq!(report.failed.len(), 1);
+        assert_eq!(report.failed[0].0, "abime.mid");
+        assert!(report.failed[0].1.contains("illisible"));
     }
 
     #[test]

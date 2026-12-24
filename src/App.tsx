@@ -10,6 +10,7 @@ import {
   listSongs,
   PlaybackEvent,
   playSong,
+  refusedText,
   removeSong,
   Song,
   SongSettings,
@@ -84,13 +85,9 @@ function App() {
         filters: [{ name: "Fichiers MIDI", extensions: ["mid", "midi"] }],
       });
       if (!picked) return;
-      try {
-        setSongs(await addSongs(Array.isArray(picked) ? picked : [picked]));
-      } catch (e) {
-        // Un fichier refusé n'empêche pas les autres d'être ajoutés : on les montre.
-        setSongs(await listSongs());
-        throw e;
-      }
+      const report = await addSongs(Array.isArray(picked) ? picked : [picked]);
+      setSongs(report.songs);
+      if (report.failed.length > 0) setError(refusedText(report.failed));
     });
 
   const importFolder = () =>
@@ -98,9 +95,7 @@ function App() {
       const report = await importOrgue();
       setSongs(await listSongs());
       setInfo(importSummary(report));
-      if (report.failed.length > 0) {
-        setError(report.failed.map(([name, why]) => `${name} : ${why}`).join("\n"));
-      }
+      if (report.failed.length > 0) setError(refusedText(report.failed));
     });
 
   // Stables pendant la lecture, pour que la liste ne soit pas redessinée à chaque note.
