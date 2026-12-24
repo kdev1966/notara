@@ -94,7 +94,7 @@ pub fn stop_playback(state: State<'_, AppState>) -> Result<(), String> {
     state.stop_playback()
 }
 
-/// Importe les pièces de ~/Music/Orgue (ou de `NOTARA_IMPORT_DIR`) avec l'orgue du piano.
+/// Importe les pièces de ~/Music/Orgue (ou de `NOTARA_IMPORT_DIR`) avec le son de piano.
 #[tauri::command]
 pub fn import_orgue(app: AppHandle, state: State<'_, AppState>) -> Result<ImportReport, String> {
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
@@ -102,6 +102,6 @@ pub fn import_orgue(app: AppHandle, state: State<'_, AppState>) -> Result<Import
     import::import_folder(
         &library,
         &import::default_folder(&home),
-        import::ORGAN_PROGRAM,
+        import::IMPORT_PROGRAM,
     )
 }

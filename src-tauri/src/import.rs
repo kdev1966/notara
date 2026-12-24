@@ -1,7 +1,8 @@
 //! Import d'un dossier de pièces existantes (par défaut ~/Music/Orgue) dans la bibliothèque.
 //!
-//! Choix du développeur : toutes les pièces importées prennent l'orgue du piano (l'orgue à
-//! tirettes, choisi à l'écoute) ; l'instrument se change ensuite morceau par morceau.
+//! Choix du développeur : toutes les pièces importées prennent le son de piano, parce que les
+//! orgues du Stage-Starter restent parfois muets par MIDI (cause non trouvée au 2026-12-24) ;
+//! l'instrument se change ensuite morceau par morceau.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,9 +11,8 @@ use serde::Serialize;
 
 use crate::library::Library;
 
-/// Program change de l'orgue à tirettes (« Drawbar Organ », son 17 du Stage-Starter). L'orgue
-/// d'église GM (19) n'existe pas sur ce piano.
-pub const ORGAN_PROGRAM: u8 = 16;
+/// Program change donné aux pièces importées : le piano (« Acoustic Grand Piano »).
+pub const IMPORT_PROGRAM: u8 = 0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,9 +98,9 @@ mod tests {
     }
 
     #[test]
-    fn imports_the_midi_files_with_the_organ() {
+    fn imports_the_midi_files_with_the_piano_sound() {
         let (_dir, library, folder) = orgue();
-        let report = import_folder(&library, &folder, ORGAN_PROGRAM).unwrap();
+        let report = import_folder(&library, &folder, IMPORT_PROGRAM).unwrap();
         assert_eq!(report.added, 2);
         assert_eq!(report.already_there, 0);
         assert_eq!(report.failed.len(), 1);
@@ -109,13 +109,13 @@ mod tests {
         let songs = library.list().unwrap();
         let titles: Vec<_> = songs.iter().map(|song| song.title.as_str()).collect();
         assert_eq!(titles, vec!["Maqâm Rast (gamme)", "Toccata"]);
-        assert!(songs.iter().all(|song| song.program == ORGAN_PROGRAM));
+        assert!(songs.iter().all(|song| song.program == 0));
     }
 
     #[test]
     fn importing_again_adds_nothing_and_keeps_the_settings() {
         let (_dir, library, folder) = orgue();
-        import_folder(&library, &folder, ORGAN_PROGRAM).unwrap();
+        import_folder(&library, &folder, IMPORT_PROGRAM).unwrap();
         let song = library.list().unwrap()[0].clone();
         library
             .update_settings(
@@ -128,7 +128,7 @@ mod tests {
             )
             .unwrap();
 
-        let again = import_folder(&library, &folder, ORGAN_PROGRAM).unwrap();
+        let again = import_folder(&library, &folder, IMPORT_PROGRAM).unwrap();
         assert_eq!((again.added, again.already_there), (0, 2));
         assert_eq!(library.list().unwrap().len(), 2);
         assert_eq!(library.get(song.id).unwrap().program, 0);
@@ -138,7 +138,8 @@ mod tests {
     fn a_missing_folder_is_an_error() {
         let dir = tempfile::tempdir().unwrap();
         let library = Library::open(dir.path()).unwrap();
-        let error = import_folder(&library, &dir.path().join("absent"), ORGAN_PROGRAM).unwrap_err();
+        let error =
+            import_folder(&library, &dir.path().join("absent"), IMPORT_PROGRAM).unwrap_err();
         assert!(error.contains("illisible"));
     }
 

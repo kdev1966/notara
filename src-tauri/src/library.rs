@@ -241,7 +241,7 @@ impl Library {
 /// Met la base à jour d'une version à l'autre (PRAGMA user_version).
 ///
 /// Version 1 : les pièces importées avec l'orgue d'église GM (19), muet sur le Stage-Starter,
-/// prennent l'orgue du piano ; plus généralement, aucun son au-delà de [`PROGRAM_MAX`] ne reste.
+/// prennent le son de piano ; plus généralement, aucun son au-delà de [`PROGRAM_MAX`] ne reste.
 fn migrate(connection: &Connection) -> Result<(), String> {
     let version: i64 = connection
         .query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -250,7 +250,7 @@ fn migrate(connection: &Connection) -> Result<(), String> {
         connection
             .execute(
                 "UPDATE songs SET program = ?1 WHERE program > ?2",
-                params![crate::import::ORGAN_PROGRAM, PROGRAM_MAX],
+                params![crate::import::IMPORT_PROGRAM, PROGRAM_MAX],
             )
             .map_err(|error| error.to_string())?;
         connection
@@ -390,9 +390,9 @@ mod tests {
     }
 
     #[test]
-    fn opening_an_old_library_gives_the_organ_to_silent_songs() {
+    fn opening_an_old_library_gives_the_piano_sound_to_silent_songs() {
         let (dir, library, source) = library_with_file("a.mid");
-        let song = library.add(&source, 0).unwrap();
+        let song = library.add(&source, 5).unwrap();
         // Une base d'avant la version 1 : pièce importée avec l'orgue d'église GM (19).
         library
             .connection
@@ -403,10 +403,7 @@ mod tests {
             .unwrap();
         drop(library);
         let reopened = Library::open(&dir.path().join("data")).unwrap();
-        assert_eq!(
-            reopened.get(song.id).unwrap().program,
-            crate::import::ORGAN_PROGRAM
-        );
+        assert_eq!(reopened.get(song.id).unwrap().program, 0);
     }
 
     #[test]
