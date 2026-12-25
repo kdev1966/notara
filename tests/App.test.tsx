@@ -175,6 +175,22 @@ describe("Lecture", () => {
     expect(await screen.findByRole("button", { name: "▶ Jouer" })).toBeInTheDocument();
   });
 
+  it("bloque les réglages du morceau joué jusqu'à la fin de la lecture", async () => {
+    setup([rast, jacques]);
+    tauri.handlers.play_song = () => undefined;
+    await clickPlay();
+    await screen.findByRole("button", { name: "■ Arrêter" });
+    const names = ["Instrument", "Vitesse", "Hauteur"];
+    for (const name of names) {
+      expect(screen.getByLabelText(`${name} de Maqâm Rast (gamme)`)).toBeDisabled();
+      expect(screen.getByLabelText(`${name} de Frère Jacques`)).toBeEnabled();
+    }
+    act(() => tauri.emit({ kind: "ended", stopped: false, error: null }));
+    for (const name of names) {
+      expect(screen.getByLabelText(`${name} de Maqâm Rast (gamme)`)).toBeEnabled();
+    }
+  });
+
   it("montre le morceau joué et ne le coupe pas quand on en retire un autre", async () => {
     const { container } = setup([rast, jacques]);
     tauri.handlers.play_song = () => undefined;

@@ -186,6 +186,7 @@ function App() {
         <SongList
           songs={songs}
           selectedId={selectedId}
+          playingId={playingId}
           onSelect={setSelectedId}
           onSettings={changeSettings}
           onRemove={remove}

@@ -15,6 +15,10 @@ use crate::midi_file::{Score, TimedMessage};
 /// Canal de batterie General MIDI (le canal 10, numéroté 9) : ni program change ni transposition.
 const DRUM_CHANNEL: u8 = 9;
 
+/// Les contrôleurs que « Reset All Controllers » laisse tels quels, avec leur valeur par défaut :
+/// le volume et la position gauche-droite.
+const KEPT_BY_RESET: [(u8, u8); 2] = [(7, 100), (10, 64)];
+
 /// Une sortie MIDI : le vrai port (midir) ou, dans les tests, un enregistreur.
 pub trait MidiSink: Send + 'static {
     fn send(&mut self, bytes: &[u8]) -> Result<(), String>;
@@ -151,9 +155,18 @@ where
             }
         }
         let stopped = stop_flag.load(Ordering::SeqCst);
-        // Rien ne doit rester enfoncé ni désaccordé sur le piano.
+        // Rien ne doit rester enfoncé, désaccordé ni baissé sur le piano.
         for channel in channels {
             let _ = sink.send(&[0xB0 | channel, 123, 0]); // All Notes Off
+            let _ = sink.send(&[0xB0 | channel, 121, 0]); // Reset All Controllers
+            for (control, default) in KEPT_BY_RESET {
+                let changed = messages
+                    .iter()
+                    .any(|message| message.bytes.starts_with(&[0xB0 | channel, control]));
+                if changed {
+                    let _ = sink.send(&[0xB0 | channel, control, default]);
+                }
+            }
             let _ = sink.send(&[0xB0 | channel, 64, 0]); // pédale relâchée
             let _ = sink.send(&[0xE0 | channel, 0x00, 0x40]); // pitch bend au centre
         }
@@ -335,6 +348,7 @@ mod tests {
                 vec![0x90, 60, 90],
                 vec![0x80, 60, 0],
                 vec![0xB0, 123, 0],
+                vec![0xB0, 121, 0],
                 vec![0xB0, 64, 0],
                 vec![0xE0, 0x00, 0x40],
             ]
@@ -355,6 +369,29 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn the_end_restores_the_controllers_the_song_changed() {
+        let messages = prepare(
+            &score(&[
+                (0, &[0x90, 60, 90]),
+                (0, &[0x91, 48, 90]),
+                (0, &[0xB0, 7, 0]), // volume à zéro, sur le premier canal seulement
+                (0, &[0xB0, 11, 0]), // expression à zéro
+            ]),
+            settings(0, 100, 0),
+        );
+        let (recorder, _) = run_to_end(messages);
+        let sent = recorder.0.lock().unwrap().clone();
+        let bytes: Vec<_> = sent.into_iter().map(|(_, b)| b).collect();
+        let last_volume = bytes.iter().rfind(|b| b[..2] == [0xB0, 7]);
+        assert_eq!(last_volume, Some(&vec![0xB0, 7, 100]));
+        let faded = bytes.iter().position(|b| *b == [0xB0, 11, 0]);
+        let reset = bytes.iter().position(|b| *b == [0xB0, 121, 0]);
+        assert!(reset > faded, "contrôleurs non remis à zéro : {bytes:?}");
+        assert!(bytes.contains(&vec![0xB1, 121, 0]));
+        assert!(!bytes.iter().any(|b| b[..2] == [0xB1, 7]));
     }
 
     #[test]

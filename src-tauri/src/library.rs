@@ -48,7 +48,7 @@ impl SongSettings {
             return Err(format!(
                 "le piano n'a que les sons 1 à {} : le son {} serait muet",
                 PROGRAM_MAX + 1,
-                self.program + 1
+                u16::from(self.program) + 1
             ));
         }
         if !(SPEED_MIN..=SPEED_MAX).contains(&self.speed_percent) {
@@ -220,14 +220,16 @@ impl Library {
         self.get(id)
     }
 
+    /// Retire le morceau du catalogue, puis sa copie. Une copie impossible à supprimer reste sur
+    /// le disque sans gêner : les numéros, donc les noms de fichiers, ne resservent jamais.
     pub fn remove(&self, id: i64) -> Result<(), String> {
         let song = self.get(id)?;
         self.connection
             .execute("DELETE FROM songs WHERE id = ?1", params![id])
             .map_err(|error| error.to_string())?;
         let path = self.songs_dir.join(&song.file_name);
-        if path.exists() {
-            fs::remove_file(path).map_err(|error| error.to_string())?;
+        if let Err(error) = fs::remove_file(&path) {
+            eprintln!("copie non supprimée ({}) : {error}", path.display());
         }
         Ok(())
     }
@@ -315,6 +317,28 @@ mod tests {
         let source = dir.path().join("faux.mid");
         fs::write(&source, b"hello").unwrap();
         assert!(library.add(&source, 0).is_err());
+        assert!(library.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn validate_refuses_the_highest_program_without_overflow() {
+        let settings = SongSettings {
+            program: u8::MAX,
+            speed_percent: 100,
+            transpose: 0,
+        };
+        assert!(settings.validate().unwrap_err().contains("le son 256"));
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_deleted_does_not_block_the_removal() {
+        let (dir, library, source) = library_with_file("a.mid");
+        let song = library.add(&source, 0).unwrap();
+        // Un dossier à la place de la copie : `remove_file` échoue sur tous les systèmes.
+        let copy = dir.path().join("data/songs").join(&song.file_name);
+        fs::remove_file(&copy).unwrap();
+        fs::create_dir(&copy).unwrap();
+        assert_eq!(library.remove(song.id), Ok(()));
         assert!(library.list().unwrap().is_empty());
     }
 

@@ -11,13 +11,15 @@ npm start
 ```
 
 Cette seule commande installe les dépendances au premier lancement, compile le cœur Rust et ouvre
-la fenêtre Notara. Il faut Node.js 20 ou plus récent et Rust (cargo).
+la fenêtre Notara. Il faut Node.js 22 (22.12 au moins), 24 ou 26 et plus,
+et Rust (cargo).
 
 ## Ce que montre l'app
 
 - **Bibliothèque** : la liste des morceaux, chacun avec son **instrument** (les 19 sons du
   Stage-Starter, program change 0 à 18 dans l'ordre General MIDI : le piano reste muet au-delà), sa **vitesse** (de 25 % à 200 % du tempo d'origine) et sa **hauteur** (de −24 à +24
-  demi-tons). Les réglages sont enregistrés par morceau. « Ajouter des morceaux… » copie des
+  demi-tons). Les réglages sont enregistrés par morceau ; ceux du morceau
+  joué sont bloqués jusqu'à la fin de la lecture. « Ajouter des morceaux… » copie des
   fichiers `.mid` dans la bibliothèque, et « Retirer » les enlève.
 - **Importer ~/Music/Orgue** : ajoute toutes les pièces de ce dossier avec le son de
   piano (son 1). Les orgues restent parfois muets sur le Stage-Starter : la cause est à trouver.

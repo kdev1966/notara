@@ -13,6 +13,8 @@ import { PIANO_SOUNDS } from "../instruments";
 interface Props {
   songs: Song[];
   selectedId: number | null;
+  /** Le morceau joué : ses réglages sont appliqués au départ, donc bloqués jusqu'à la fin. */
+  playingId: number | null;
   onSelect: (id: number) => void;
   onSettings: (id: number, settings: SongSettings) => void;
   onRemove: (id: number) => void;
@@ -35,6 +37,7 @@ export function formatDuration(ms: number): string {
 export const SongList = memo(function SongList({
   songs,
   selectedId,
+  playingId,
   onSelect,
   onSettings,
   onRemove,
@@ -68,6 +71,8 @@ export const SongList = memo(function SongList({
           };
           const change = (patch: Partial<SongSettings>) =>
             onSettings(song.id, { ...settings, ...patch });
+          const locked = song.id === playingId;
+          const lockedHint = locked ? "Arrêtez la lecture pour changer ce réglage." : undefined;
           return (
             <tr
               key={song.id}
@@ -81,6 +86,8 @@ export const SongList = memo(function SongList({
                 <select
                   aria-label={`Instrument de ${song.title}`}
                   value={song.program}
+                  disabled={locked}
+                  title={lockedHint}
                   onChange={(e) => change({ program: Number(e.target.value) })}
                 >
                   {PIANO_SOUNDS.map((name, program) => (
@@ -94,6 +101,8 @@ export const SongList = memo(function SongList({
                 <select
                   aria-label={`Vitesse de ${song.title}`}
                   value={song.speedPercent}
+                  disabled={locked}
+                  title={lockedHint}
                   onChange={(e) => change({ speedPercent: Number(e.target.value) })}
                 >
                   {SPEEDS.map((speed) => (
@@ -107,6 +116,8 @@ export const SongList = memo(function SongList({
                 <select
                   aria-label={`Hauteur de ${song.title}`}
                   value={song.transpose}
+                  disabled={locked}
+                  title={lockedHint}
                   onChange={(e) => change({ transpose: Number(e.target.value) })}
                 >
                   {TRANSPOSES.map((semitones) => (
